@@ -10,14 +10,38 @@ from src.paper_loader import paper_for
 from src.validation import ROOT, index_rows, read_jsonl, write_jsonl
 
 PARAPHRASES = {
-    "P023_c01": "For each of the five models evaluated on D-GARA-152, introducing interruptions reduces the task success rate.",
-    "P023_c02": "Gemini2.5-flash, when given screenshots and XML, succeeds on 80.26% of tasks without interruption and 68.42% with interruption.",
-    "P023_c03": "For both AgentCPM-GUI-8B and Qwen2.5-VL-7B, dual-button interruptions yield higher robust success rates than single-button interruptions.",
-    "P023_c04": "Table 1 places UI-TARS-1.5-72B and AgentCPM-GUI-8B at the bottom of the model ranking by robust success rate under interruptions.",
-    "P050_c01": "For the same four open-source models on ARC-Challenge, switching the evaluator from the heuristic to an LLM judge increases mean across-template Spearman rank correlation from roughly 0.30 to 0.92.",
-    "P050_c02": "Across twelve SimpleQA templates, the average Spearman correlation of the rankings obtained with an LLM judge is 0.8121.",
-    "P050_c03": "The ARC-Challenge rankings across templates have an average Spearman correlation greater than 0.95 whether GPT or Gemini judges the answers.",
-    "P050_c04": "When human judgments are pooled over the six benchmarks, correctness is the same under each of the twelve templates for 73% of the sampled questions.",
+    "P023_v2_c01": (
+        "On D-GARA-152, some agents change rank when ordered by robust success rate under "
+        "interruptions instead of uninterrupted task performance, which only partly captures robustness."
+    ),
+    "P023_v2_c03": (
+        "The option to dismiss a disruption can hide weaknesses in handling it. For each of the two models "
+        "in the interaction-mode comparison, robustness fell when the harder response was the sole option."
+    ),
+    "P023_v2_c05": (
+        "For the five tested models, the mean task success rate was about 17.5 percentage points "
+        "lower with interruptions than without them."
+    ),
+    "P023_v2_c06": (
+        "In the GPT-4o case, relaunching the crashed app and restoring the same view could still leave "
+        "the task unfinished when the agent relied on earlier actions that no longer reflected the UI state."
+    ),
+    "P050_v2_c01": (
+        "For the same four open-source models on ARC-Challenge, judging with an LLM instead of a heuristic "
+        "increased the mean Spearman rank correlation across templates from roughly 0.30 to roughly 0.92."
+    ),
+    "P050_v2_c02": (
+        "Different prompt templates can draw out equivalent correct answers. A strict matcher may score them "
+        "differently and overstate sensitivity to wording, while a judge can recognize that their meanings agree."
+    ),
+    "P050_v2_c03": (
+        "On MATH, a heuristic tailored to symbolic equivalence can be about as insensitive to prompt phrasing "
+        "as LLM judging, measured by both accuracy variation and consistency of model rankings."
+    ),
+    "P050_v2_c04": (
+        "Across paraphrased prompts in the sample reviewed by people, human correctness judgments were usually "
+        "consistent, and the LLM judge showed close overall agreement with the human majority decisions."
+    ),
 }
 
 

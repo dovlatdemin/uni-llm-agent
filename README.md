@@ -1,6 +1,6 @@
 # SciAudit · учебный проект LLM
 
-Проект проверяет научное утверждение по полной машиночитаемой версии одной статьи. В наборе 12 утверждений с местом исходной формулировки в PDF.
+Проект проверяет научное утверждение по полной машиночитаемой версии одной статьи. Актуальный набор `v2` содержит по шесть утверждений на статью, включая по одному численному. Остальные охватывают сравнение условий, абляции, устойчивость, разбор ошибки и проверку согласия с человеком. У каждого утверждения указано место исходной формулировки в PDF.
 
 | ID в списке | Статья | Локальные данные |
 | --- | --- | --- |
@@ -37,7 +37,9 @@ python scripts/validate.py --kind prediction --path data/submission/agent_raw.js
 
 ## Черновая разметка Luna
 
-В `data/demo/` лежат пробные ответы Luna на те же 12 утверждений. Субагенты получили кандидатов из реального BM25, а отдельный субагент Luna перепроверил ответы. `llm_raw.jsonl` содержит ответы verifier и одновременно служит однопроходным baseline для этого демо. `agent_raw.jsonl` содержит ответы критика. `logs/luna_demo.jsonl` сохраняет вход, кандидатов, предварительный и итоговый вердикты, удалённые ID и обоснования. Этот прогон выполнен внутри Codex. Команды `run.py` вызывают выбранную модель через Ollama.
+Файл `data/demo/independent_reference.jsonl` содержит черновую автоматическую разметку 12 утверждений `v2`. Два субагента Luna независимо обработали свои статьи целиком по структурированным текстам и сверяли нужные фрагменты с PDF. Источники разметки ограничивались текущими утверждениями, статьями и схемой ответа.
+
+В `data/demo/v1_bm25/` сохранён ранний эксперимент с исходным набором утверждений `v1` и контекстом BM25. Для текущих запусков используйте `data/submission/inputs.jsonl` и новые `instance_id` вида `P023_v2_c01`.
 
 ### Оценка модели по черновому эталону Luna
 
@@ -45,11 +47,11 @@ python scripts/validate.py --kind prediction --path data/submission/agent_raw.js
 
 ```bash
 python scripts/validate.py --kind prediction --path outputs/model_predictions.jsonl
-python scripts/score.py --gold-kind prediction --gold data/demo/agent_raw.jsonl \
+python scripts/score.py --gold-kind prediction --gold data/demo/independent_reference.jsonl \
   --pred outputs/model_predictions.jsonl
 ```
 
-Для выбора блоков смотрите `evidence_micro_precision`, `evidence_micro_recall`, `evidence_micro_f1` и `evidence_exact_match`. Эти метрики считают совпадения по `bid`. При использовании Luna в качестве эталона значения измеряют согласие с её разметкой. Luna видела только выдачу BM25, поэтому этот эталон может пропускать доказательства из полного текста. Сравнение двух стадий самой Luna подходит для проверки расчёта метрик.
+Для выбора блоков смотрите `evidence_micro_precision`, `evidence_micro_recall`, `evidence_micro_f1` и `evidence_exact_match`. Эти метрики считают совпадения по `bid`. При использовании Luna как чернового эталона значения измеряют согласие с её разметкой. Для итоговой оценки курса используйте согласованные человеческие метки из `data/submission/final_annotations.jsonl`.
 
 ## Задание для агента-разметчика
 
@@ -57,7 +59,7 @@ python scripts/score.py --gold-kind prediction --gold data/demo/agent_raw.jsonl 
 
 Выберите минимальный достаточный набор блоков и кратко объясните вердикт. Используйте `warranted`, если вывод подтверждён в заявленных условиях, `overclaimed`, если данные подтверждают более узкий вывод, `contradicted`, если данные ему прямо противоречат, и `insufficient`, если для решения не хватает данных. При `insufficient` укажите, чего именно не хватило. Отмечайте расхождения между текстом, таблицами и рисунками.
 
-Сохраните автоматическую разметку отдельно, например в `data/demo/independent_reference.jsonl`, по схеме `schemas/prediction.schema.json`. Проверьте её командой `python scripts/validate.py --kind prediction --path data/demo/independent_reference.jsonl`. Для сравнения подставьте этот файл в `--gold` с `--gold-kind prediction`. `data/submission/manual.jsonl` используется для самостоятельной человеческой разметки по требованиям курса.
+Если нужен ещё один независимый автоматический проход, сохраните его в отдельном JSONL по схеме `schemas/prediction.schema.json`. Проверьте файл через `python scripts/validate.py --kind prediction --path <путь>` и подставьте его в `--gold` с `--gold-kind prediction`. `data/submission/manual.jsonl` используется для самостоятельной человеческой разметки по требованиям курса.
 
 ## Ручная разметка и оценка
 
