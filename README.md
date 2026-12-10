@@ -1,51 +1,77 @@
-# SciAudit Student — шаблон для разметки научных статей
+# SciAudit · учебный проект LLM
 
-Этот репозиторий содержит **структуру файлов, JSON-схемы и синтетические примеры**, но **не содержит готового кода**. Все `.py` (включая `run.py` и `scripts/*.py`) специально созданы пустыми. Реализация — ваша задача.
+Проект проверяет научное утверждение по полной машиночитаемой версии одной статьи. В наборе 12 утверждений с местом исходной формулировки в PDF.
 
-## Задача
+| ID в списке | Статья | Локальные данные |
+| --- | --- | --- |
+| 23 | [D-GARA](https://arxiv.org/abs/2511.16590v1) | `data/pdfs/P023.pdf`, `data/papers/P023.json` |
+| 50 | [Flaw or Artifact?](https://aclanthology.org/2025.emnlp-main.1006/) | `data/pdfs/P050.pdf`, `data/papers/P050.json` |
 
-Для каждого научного утверждения (`claim`) получить **полный текст статьи** и самостоятельно найти подтверждающие, ограничивающие или опровергающие фрагменты (`evidence`). Затем определить один из вердиктов `warranted`, `overclaimed`, `contradicted`, `insufficient`, обосновать его и сохранить ответ в JSONL.
+## Подготовка данных
 
-Сравните независимую ручную разметку, **один вызов обычной LLM** и ваш **многошаговый агент**. Для ответов LLM и агента сохраняйте неизменённую и исправленную человеком версии. Итоговую разметку независимым образом проверяет другой студент. Отдельно исследуйте устойчивость агента при смыслосохраняющих изменениях входа.
-
-## Что заполнять
-
-- `src/paper_loader.py` — загрузка статьи, представленной полным набором текстовых и табличных блоков.
-- `src/retrieval.py` — самостоятельный поиск релевантных блоков статьи, **без готового evidence на входе**.
-- `src/baseline.py` — один вызов LLM с полной статьёй и `claim`.
-- `src/agent.py` — отдельные этапы retrieval → verdict → self-check с сохранением промежуточных результатов.
-- `src/validation.py` — контроль формата данных и существования ссылок на блоки `bid`.
-- `run.py` — единый CLI-запуск baseline/agent.
-- `scripts/validate.py`, `scripts/check_submission.py`, `scripts/score.py` — проверка данных, комплектности и метрик.
-- `requirements.txt` — зависимости ваших реализаций.
-- `reports/report.md`, `reports/contributions.md` — исследовательский отчёт и личный вклад участников.
-- `tests/` — собственные тесты команды.
-
-Все эти файлы сейчас **пустые**. Команды запуска в следующем разделе — **контракт, который нужно реализовать**, а не уже работающая программа.
-
-## Формат данных
-
-- `schemas/paper.schema.json`: статья в JSON с упорядоченными `blocks` и уникальными внутри статьи `bid`.
-- `schemas/claim_input.schema.json`: JSONL-вход `instance_id`, `paper_id`, `article_path`, `claim`. Во входе **нет** правильной метки или предварительно найденного evidence.
-- `schemas/prediction.schema.json`: результат `verdict`, `confidence`, `predicted_eids`, `issue_tags`, `rationale_short`. **`predicted_eids` содержит `bid` блоков статьи** — это сохранённое для единообразия название поля, не отдельный набор `eid`.
-- `schemas/student_annotation.schema.json`: разметка человека, исправления и согласованная версия (`supporting_eids` также содержит `bid`).
-- `schemas/review.schema.json`: независимая проверка другим участником.
-
-Формат `.jsonl`: один JSON-объект в одной строке, UTF-8. Все строки, относящиеся к одному утверждению, имеют один `instance_id`. `article_path` указывает на путь от корня проекта. Для реальных статей заполните `data/papers/`, а материалы для сдачи — `data/submission/`. Не копируйте синтетические примеры как реальные результаты.
-
-В `data/examples/` лежат синтетические (вымышленные) данные: статья, вход, ручная разметка, ответы моделей, их исправления, финальная разметка и иллюстрация проверки устойчивости. Все файлы в `data/submission/` и `data/robustness/` пока **пусты**, чтобы вы их заполняли сами.
-
-## Ожидаемые команды запуска (реализуют студенты)
+Из корня `project-repo`. Проверено в Conda `main`. Для извлечения PDF нужен Poppler (`pdftotext`).
 
 ```bash
+conda activate main
 python -m pip install -r requirements.txt
-python run.py --method baseline --input data/submission/inputs.jsonl --output data/submission/llm_raw.jsonl
-python run.py --method agent --input data/submission/inputs.jsonl --output data/submission/agent_raw.jsonl
+python scripts/prepare_papers.py --download
 python scripts/validate.py --kind input --path data/submission/inputs.jsonl
-python scripts/check_submission.py --data-dir data/submission
-python scripts/score.py --gold data/submission/final_annotations.jsonl --pred data/submission/agent_raw.jsonl
 ```
 
-Эти команды **не будут работать до написания соответствующего Python-кода**.
+Скрипт загружает отсутствующие PDF и сверяет SHA-256. Poppler разбивает текст на страницы. Скрипт выделяет смысловые блоки и отдельно восстанавливает строки и значения девяти таблиц по раскладке двух закреплённых PDF. Для воспроизведения файлов с теми же `bid` использовался Poppler 26.08.0. Сохраните имеющиеся JSON статей перед сменой версии парсера после начала ручной разметки: ссылки привязаны к этим блокам. Номера страниц в JSON считаются от первой страницы PDF. Рисунки представлены извлекаемым текстом и подписями. Значения, переданные только графикой, следует сверять с PDF.
 
-Не коммитьте API-ключи, секреты и полные тексты статей без права на распространение.
+## Пайплайн
+
+1. **BM25** ранжирует все блоки статьи по тексту утверждения. В модель попадает до 8 целых блоков в бюджете 9000 символов. Логи содержат кандидатов, их баллы и реально переданные блоки.
+2. **Verifier** выбирает доказательные `bid`, вердикт и краткое обоснование. Это однопроходный baseline.
+3. **Critic** отдельным вызовом проверяет выбранные блоки, числа, условия и вердикт. Критик может убрать `bid` из ответа verifier и пересмотреть вывод. Агент проверяет схемы и допустимость ID обоих ответов.
+
+Исполняемый вариант подключается к Ollama. Можно выбрать другую совместимую модель через `--model` и сервер через `--url`. Настройки по умолчанию: `qwen3.5:4b`, температура 0, seed 42, контекст 8192 токенов, предел выхода 640 токенов. Промпты находятся в `src/model.py`. При прерывании запустите ту же команду с `--resume` и теми же параметрами. Причины технических ошибок сохраняются в логах, а успешные ответы записываются по мере готовности.
+
+```bash
+# Команды воспроизводимого прогона после самостоятельной ручной разметки.
+python run.py --method baseline --input data/submission/inputs.jsonl --output data/submission/llm_raw.jsonl
+python run.py --method agent --input data/submission/inputs.jsonl --output data/submission/agent_raw.jsonl
+python scripts/validate.py --kind prediction --path data/submission/agent_raw.jsonl
+```
+
+## Черновая разметка Luna
+
+В `data/demo/` лежат пробные ответы Luna на те же 12 утверждений. Субагенты получили кандидатов из реального BM25, а отдельный субагент Luna перепроверил ответы. `llm_raw.jsonl` содержит ответы verifier и одновременно служит однопроходным baseline для этого демо. `agent_raw.jsonl` содержит ответы критика. `logs/luna_demo.jsonl` сохраняет вход, кандидатов, предварительный и итоговый вердикты, удалённые ID и обоснования. Этот прогон выполнен внутри Codex. Команды `run.py` вызывают выбранную модель через Ollama.
+
+### Оценка модели по черновому эталону Luna
+
+Подготовьте `outputs/model_predictions.jsonl` с ответами оцениваемой модели на те же 12 `instance_id`. В эталоне Luna поле `predicted_eids` задаёт ожидаемые ID. В ответе оцениваемой модели это поле задаёт выбранные ID.
+
+```bash
+python scripts/validate.py --kind prediction --path outputs/model_predictions.jsonl
+python scripts/score.py --gold-kind prediction --gold data/demo/agent_raw.jsonl \
+  --pred outputs/model_predictions.jsonl
+```
+
+Для выбора блоков смотрите `evidence_micro_precision`, `evidence_micro_recall`, `evidence_micro_f1` и `evidence_exact_match`. Эти метрики считают совпадения по `bid`. При использовании Luna в качестве эталона значения измеряют согласие с её разметкой. Luna видела только выдачу BM25, поэтому этот эталон может пропускать доказательства из полного текста. Сравнение двух стадий самой Luna подходит для проверки расчёта метрик.
+
+## Задание для агента-разметчика
+
+Цель — подготовить независимый эталон для оценки выбора доказательных блоков и вердикта. Возьмите все записи из `data/submission/inputs.jsonl`. Для каждой прочитайте полный JSON из `article_path`, затем при необходимости сверьте таблицы, рисунки и контекст в соответствующем PDF. `claim.source_location` указывает, где авторы сформулировали утверждение. Доказательства могут находиться в других частях статьи. Используйте `bid` из существующего JSON, сохраняя исходные `instance_id`. Изучайте полный текст без выдачи BM25 и без ответов в `data/demo/`, `outputs/` и `logs/`.
+
+Выберите минимальный достаточный набор блоков и кратко объясните вердикт. Используйте `warranted`, если вывод подтверждён в заявленных условиях, `overclaimed`, если данные подтверждают более узкий вывод, `contradicted`, если данные ему прямо противоречат, и `insufficient`, если для решения не хватает данных. При `insufficient` укажите, чего именно не хватило. Отмечайте расхождения между текстом, таблицами и рисунками.
+
+Сохраните автоматическую разметку отдельно, например в `data/demo/independent_reference.jsonl`, по схеме `schemas/prediction.schema.json`. Проверьте её командой `python scripts/validate.py --kind prediction --path data/demo/independent_reference.jsonl`. Для сравнения подставьте этот файл в `--gold` с `--gold-kind prediction`. `data/submission/manual.jsonl` используется для самостоятельной человеческой разметки по требованиям курса.
+
+## Ручная разметка и оценка
+
+- Участник по P023 и участник по P050 размечают по шесть claims из `data/submission/inputs.jsonl`, используя только статью и список её блоков. Результат сохраняется в `manual.jsonl` по схеме `schemas/student_annotation.schema.json`. Записи демо можно открыть после завершения самостоятельного этапа.
+- После прогона своих моделей заполняются `llm_corrected.jsonl` и `agent_corrected.jsonl` с изменениями и фактическим временем. Затем участники независимо проверяют чужие утверждения в `reviews.jsonl` и согласуют `final_annotations.jsonl`.
+- Для эксперимента на устойчивость уже подготовлены 16 черновых вариантов по восьми исходным утверждениям. При необходимости локальное восстановление: `python scripts/prepare_robustness.py`. Участники сверяют эквивалентность и заполняют `semantic_equivalence_checked` и `checked_by` в манифесте. Отдельный прогон использует те же настройки, что и исходный.
+- P050 можно считать контрольной статьёй только при условии, что её результаты не используются для настройки. До сравнения зафиксируйте модель, параметры и промпты.
+
+```bash
+python scripts/check_submission.py --data-dir data/submission
+python scripts/score.py --gold data/submission/final_annotations.jsonl --pred data/submission/agent_raw.jsonl
+python run.py --method agent --input data/robustness/inputs.jsonl --output data/robustness/predictions.jsonl
+python scripts/score.py --gold data/submission/final_annotations.jsonl --pred data/submission/agent_raw.jsonl \
+  --manifest data/robustness/manifest.jsonl --variants data/robustness/predictions.jsonl
+```
+
+Проверка комплектности сообщает о незаполненных файлах. Оценка показывает accuracy и матрицу ошибок для вердиктов, micro-precision, micro-recall и micro-F1 для ID доказательств, а для вариантов ещё доли неизменных вердиктов и наборов ID. Пустой знаменатель представлен `null`.

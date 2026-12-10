@@ -15,3 +15,8 @@ logs/*.json
 logs/*.jsonl
 outputs/*.json
 outputs/*.jsonl
+
+# Local publications and parsed full texts
+data/pdfs/*.pdf
+data/papers/*.json
+data/robustness/papers/*.json
